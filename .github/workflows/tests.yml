@@ -1,0 +1,76 @@
+name: Tests
+
+on:
+  pull_request:
+
+jobs:
+  tests:
+    name: Tests (this branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3, pdo_mysql, gd, zip, intl, bcmath, exif, pcntl, sockets
+          coverage: none
+
+      - name: Install Composer packages
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare .env
+        run: |
+          if [ ! -f .env ]; then
+            if [ -f .env.example ]; then cp .env.example .env; else printf 'APP_NAME=Laravel\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://localhost\n' > .env; fi
+          fi
+          php artisan key:generate --force
+
+      - name: Build frontend assets (for views that use Vite)
+        if: hashFiles('package.json') != ''
+        continue-on-error: true
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build
+
+      - name: Run tests
+        run: php artisan test
+
+  # Runs the same tests on the target branch, so a failure can be told apart
+  # from one that was already there. Only for the dependency-update branches.
+  tests-base:
+    name: Tests (target branch, for comparison)
+    if: startsWith(github.head_ref, 'security/composer-updates')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3, pdo_mysql, gd, zip, intl, bcmath, exif, pcntl, sockets
+          coverage: none
+
+      - name: Install Composer packages
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare .env
+        run: |
+          if [ ! -f .env ]; then
+            if [ -f .env.example ]; then cp .env.example .env; else printf 'APP_NAME=Laravel\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://localhost\n' > .env; fi
+          fi
+          php artisan key:generate --force
+
+      - name: Build frontend assets (for views that use Vite)
+        if: hashFiles('package.json') != ''
+        continue-on-error: true
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build
+
+      - name: Run tests
+        run: php artisan test
