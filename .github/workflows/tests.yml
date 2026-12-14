@@ -18,15 +18,22 @@ jobs:
           extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3, pdo_mysql, gd, zip, intl, bcmath, exif, pcntl, sockets
           coverage: none
 
+      - name: Prepare .env and writable folders
+        run: |
+          mkdir -p bootstrap/cache storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
+          if [ -f .env.example ]; then cp .env.example .env; else : > .env; fi
+          # Drop the keys set below, then set CI values (no real services or secrets in CI)
+          sed -i -E '/^(APP_ENV|APP_KEY|DB_CONNECTION|DB_DATABASE|BROADCAST_DRIVER|BROADCAST_CONNECTION)=/d' .env
+          {
+            echo "APP_ENV=testing"
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "BROADCAST_DRIVER=log"
+            echo "BROADCAST_CONNECTION=log"
+            echo "DB_CONNECTION=sqlite"; echo "DB_DATABASE=$PWD/database/database.sqlite"; touch database/database.sqlite
+          } >> .env
+
       - name: Install Composer packages
         run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: Prepare .env
-        run: |
-          if [ ! -f .env ]; then
-            if [ -f .env.example ]; then cp .env.example .env; else printf 'APP_NAME=Laravel\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://localhost\n' > .env; fi
-          fi
-          php artisan key:generate --force
 
       - name: Build frontend assets (for views that use Vite)
         if: hashFiles('package.json') != ''
@@ -55,15 +62,22 @@ jobs:
           extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3, pdo_mysql, gd, zip, intl, bcmath, exif, pcntl, sockets
           coverage: none
 
+      - name: Prepare .env and writable folders
+        run: |
+          mkdir -p bootstrap/cache storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
+          if [ -f .env.example ]; then cp .env.example .env; else : > .env; fi
+          # Drop the keys set below, then set CI values (no real services or secrets in CI)
+          sed -i -E '/^(APP_ENV|APP_KEY|DB_CONNECTION|DB_DATABASE|BROADCAST_DRIVER|BROADCAST_CONNECTION)=/d' .env
+          {
+            echo "APP_ENV=testing"
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "BROADCAST_DRIVER=log"
+            echo "BROADCAST_CONNECTION=log"
+            echo "DB_CONNECTION=sqlite"; echo "DB_DATABASE=$PWD/database/database.sqlite"; touch database/database.sqlite
+          } >> .env
+
       - name: Install Composer packages
         run: composer install --no-interaction --prefer-dist --no-progress
-
-      - name: Prepare .env
-        run: |
-          if [ ! -f .env ]; then
-            if [ -f .env.example ]; then cp .env.example .env; else printf 'APP_NAME=Laravel\nAPP_ENV=testing\nAPP_KEY=\nAPP_DEBUG=true\nAPP_URL=http://localhost\n' > .env; fi
-          fi
-          php artisan key:generate --force
 
       - name: Build frontend assets (for views that use Vite)
         if: hashFiles('package.json') != ''
