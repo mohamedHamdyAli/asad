@@ -1,0 +1,90 @@
+name: Tests
+
+on:
+  pull_request:
+
+jobs:
+  tests:
+    name: Tests (this branch)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3, pdo_mysql, gd, zip, intl, bcmath, exif, pcntl, sockets
+          coverage: none
+
+      - name: Prepare .env and writable folders
+        run: |
+          mkdir -p bootstrap/cache storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
+          if [ -f .env.example ]; then cp .env.example .env; else : > .env; fi
+          # Drop the keys set below, then set CI values (no real services or secrets in CI)
+          sed -i -E '/^(APP_ENV|APP_KEY|DB_CONNECTION|DB_DATABASE|BROADCAST_DRIVER|BROADCAST_CONNECTION)=/d' .env
+          {
+            echo "APP_ENV=testing"
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "BROADCAST_DRIVER=log"
+            echo "BROADCAST_CONNECTION=log"
+            echo "DB_CONNECTION=sqlite"; echo "DB_DATABASE=$PWD/database/database.sqlite"; touch database/database.sqlite
+          } >> .env
+
+      - name: Install Composer packages
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Build frontend assets (for views that use Vite)
+        if: hashFiles('package.json') != ''
+        continue-on-error: true
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build
+
+      - name: Run tests
+        run: php artisan test
+
+  # Runs the same tests on the target branch, so a failure can be told apart
+  # from one that was already there. Only for the dependency-update branches.
+  tests-base:
+    name: Tests (target branch, for comparison)
+    if: startsWith(github.head_ref, 'security/composer-updates')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3, pdo_mysql, gd, zip, intl, bcmath, exif, pcntl, sockets
+          coverage: none
+
+      - name: Prepare .env and writable folders
+        run: |
+          mkdir -p bootstrap/cache storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
+          if [ -f .env.example ]; then cp .env.example .env; else : > .env; fi
+          # Drop the keys set below, then set CI values (no real services or secrets in CI)
+          sed -i -E '/^(APP_ENV|APP_KEY|DB_CONNECTION|DB_DATABASE|BROADCAST_DRIVER|BROADCAST_CONNECTION)=/d' .env
+          {
+            echo "APP_ENV=testing"
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "BROADCAST_DRIVER=log"
+            echo "BROADCAST_CONNECTION=log"
+            echo "DB_CONNECTION=sqlite"; echo "DB_DATABASE=$PWD/database/database.sqlite"; touch database/database.sqlite
+          } >> .env
+
+      - name: Install Composer packages
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Build frontend assets (for views that use Vite)
+        if: hashFiles('package.json') != ''
+        continue-on-error: true
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build
+
+      - name: Run tests
+        run: php artisan test
